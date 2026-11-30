@@ -1,4 +1,4 @@
-// Neon Snake 2084 — pure, deterministic, seedable game logic. Works in browser (window.NS) and Node (require).
+// Neon Snake 2084 — pure, deterministic, seedable game logic. Works in browser (window.NSGame) and Node (require).
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.NSGame = f(); })(this, function () {
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 0 up,1 right,2 down,3 left
   function rng(s) { // mulberry32 step: returns [value, nextState]
@@ -7,6 +7,7 @@
     return [((r ^ (r >>> 14)) >>> 0) / 4294967296, t];
   }
   function occupied(st) { const o = new Set(); for (const s of st.snakes) if (s.alive) for (const c of s.body) o.add(c[0] + ',' + c[1]); return o; }
+  function hasRoom(st) { const o = occupied(st); for (const f of st.food) o.add(f[0] + ',' + f[1]); return o.size < st.w * st.h; }
   function spawnFood(st) {
     const occ = occupied(st); for (const f of st.food) occ.add(f[0] + ',' + f[1]);
     for (let tries = 0; tries < 2000; tries++) {
@@ -53,7 +54,7 @@
       const fi = st.food.findIndex(f => f[0] === h[0] && f[1] === h[1]);
       if (fi >= 0) { st.food.splice(fi, 1); s.score++; s.grow += 1; st.events.push({ type: 'eat', id: s.id, at: h }); }
     }
-    while (st.food.length < st.foodCount) spawnFood(st);
+    while (st.food.length < st.foodCount && hasRoom(st)) spawnFood(st);
     const alive = st.snakes.filter(s => s.alive);
     const best = Math.max(...st.snakes.map(s => s.score));
     // ends: nobody left, tick limit, or lone survivor already strictly leading
