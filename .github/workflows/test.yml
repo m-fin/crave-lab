@@ -19,3 +19,4 @@ jobs:
           node ride-check/test.js
           node wear-check/test.js
           node btc-board/test.js
+          node games/neon-snake/test.js
