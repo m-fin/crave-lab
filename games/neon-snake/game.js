@@ -65,5 +65,60 @@
   }
   // rank: score desc, then survival (alive > later death)
   function ranking(st) { return [...st.snakes].sort((a, b) => b.score - a.score || (b.diedAt ?? 1e9) - (a.diedAt ?? 1e9)); }
-  return { DIRS, init, step, ranking, clone, rng };
+  // Same about-face step() ignores: (dir + 2) % 4 is back into yourself.
+  function isReverse(fromDir, toDir) { return (toDir + 2) % 4 === fromDir; }
+  // Human input queue. Reverse is dropped. The facing direction is kept only as the
+  // opening "go" so the round can start without forcing a turn. Later repeats are not queued.
+  function queueTurn(pending, dir, facing, tick) {
+    const q = Array.isArray(pending) ? pending.slice() : [];
+    const last = q.length ? q[q.length - 1] : facing;
+    if (isReverse(last, dir)) return q;
+    if (dir === last) {
+      if (tick === 0 && q.length === 0) q.push(dir);
+      return q;
+    }
+    if (q.length < 3) q.push(dir);
+    return q;
+  }
+  // 0 up, 1 right, 2 down, 3 left. Shorter than minDistance (default 20px) returns null.
+  // The longer axis wins. A tie follows the vertical axis.
+  function classifySwipe(dx, dy, minDistance) {
+    const min = minDistance == null ? 20 : +minDistance;
+    const x = +dx, y = +dy;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(min)) return null;
+    if (x === 0 && y === 0) return null;
+    if (Math.max(Math.abs(x), Math.abs(y)) < min) return null;
+    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
+  }
+  // Previous best and this game's score. A new best must be strictly higher, and a non-positive score never counts.
+  function bestScore(best, score) {
+    const b = Number.isFinite(+best) && +best > 0 ? +best : 0;
+    const s = Number.isFinite(+score) && +score > 0 ? +score : 0;
+    return s > b ? { best: s, isNew: true } : { best: b, isNew: false };
+  }
+  function readStoredNumber(storage, key) {
+    try {
+      if (!storage || typeof storage.getItem !== 'function') return 0;
+      const raw = storage.getItem(key);
+      if (raw == null || raw === '') return 0;
+      const n = +raw;
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    } catch (e) { return 0; }
+  }
+  function writeStoredNumber(storage, key, value) {
+    try {
+      if (!storage || typeof storage.setItem !== 'function') return false;
+      storage.setItem(key, String(value));
+      return true;
+    } catch (e) { return false; }
+  }
+  // Auto-pause only a human game when the tab is actually hidden. Watch mode and a
+  // headless capture (navigator.webdriver) keep stepping.
+  function shouldAutoPause(opts) {
+    if (!opts || opts.webdriver) return false;
+    if (opts.visibility !== 'hidden') return false;
+    if (opts.mode !== 'vs' || opts.over || opts.frozen) return false;
+    return true;
+  }
+  return { DIRS, init, step, ranking, clone, rng, isReverse, queueTurn, classifySwipe, bestScore, readStoredNumber, writeStoredNumber, shouldAutoPause };
 });
