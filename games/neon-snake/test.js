@@ -410,5 +410,91 @@ ok('browser build exposes NSGame and NSBots', !!(web.NSGame && web.NSGame.init &
 ok('browser build matches Node for 40 ticks of seed 217',
   JSON.stringify(rollout(G, B.ROSTER, 217, 40)) === JSON.stringify(rollout(web.NSGame, web.NSBots.ROSTER, 217, 40)));
 
+// ---- swipe direction (same dirs as the board: 0 up, 1 right, 2 down, 3 left) ----
+eq('swipe right', G.classifySwipe(40, 0), 1);
+eq('swipe left', G.classifySwipe(-40, 5), 3);
+eq('swipe down', G.classifySwipe(0, 40), 2);
+eq('swipe up', G.classifySwipe(4, -40), 0);
+eq('larger horizontal axis wins', G.classifySwipe(30, 12), 1);
+eq('larger vertical axis wins', G.classifySwipe(-8, 30), 2);
+eq('a tie follows the vertical axis', G.classifySwipe(30, 30), 2);
+eq('an upward tie is up', G.classifySwipe(-30, -30), 0);
+eq('a short swipe is ignored', G.classifySwipe(19, 0), null);
+eq('a swipe of exactly the default minimum counts', G.classifySwipe(20, 0), 1);
+eq('a custom minimum can accept a shorter swipe', G.classifySwipe(12, 0, 12), 1);
+eq('a custom minimum still ignores a tiny swipe', G.classifySwipe(11, 4, 12), null);
+eq('a zero swipe is ignored', G.classifySwipe(0, 0), null);
+eq('a non-numeric swipe is ignored', G.classifySwipe('no', 40), null);
+ok('a reverse swipe is the direction the snake already refuses',
+  G.isReverse(1, G.classifySwipe(-48, 0)) === true && G.isReverse(1, G.classifySwipe(0, -48)) === false);
+ok('isReverse is only the about-face',
+  [0, 1, 2, 3].every((d) => G.isReverse(d, (d + 2) % 4) && !G.isReverse(d, d) && !G.isReverse(d, (d + 1) % 4) && !G.isReverse(d, (d + 3) % 4)));
+eq('forward input at the start arms the round', G.queueTurn([], 1, 1, 0), [1]);
+eq('forward input after the start is not queued', G.queueTurn([], 1, 1, 4), []);
+eq('a reverse input is not queued', G.queueTurn([], 3, 1, 0), []);
+eq('a turn is queued', G.queueTurn([], 0, 1, 0), [0]);
+eq('a reverse of a queued turn is ignored', G.queueTurn([0], 2, 1, 3), [0]);
+eq('the input queue holds at most three turns', G.queueTurn([0, 1, 0], 1, 1, 5), [0, 1, 0]);
+eq('a turn still fits under the cap', G.queueTurn([0, 1], 0, 1, 5), [0, 1, 0]);
+
+// ---- best score ----
+eq('a higher score replaces the best', G.bestScore(4, 9), { best: 9, isNew: true });
+eq('a lower score keeps the best', G.bestScore(9, 4), { best: 9, isNew: false });
+eq('tying the best is not a new best', G.bestScore(5, 5), { best: 5, isNew: false });
+eq('the first score above zero is a new best', G.bestScore(0, 1), { best: 1, isNew: true });
+eq('a zero score does not set a best', G.bestScore(0, 0), { best: 0, isNew: false });
+eq('a missing best accepts a real score', G.bestScore(null, 3), { best: 3, isNew: true });
+eq('garbage scores do not move the best', G.bestScore(2, NaN), { best: 2, isNew: false });
+eq('a negative stored best is treated as none', G.bestScore(-4, 2), { best: 2, isNew: true });
+
+function memoryStore(initial) {
+  const bag = Object.assign({}, initial);
+  return {
+    bag,
+    getItem(k) { return Object.prototype.hasOwnProperty.call(bag, k) ? bag[k] : null; },
+    setItem(k, v) { bag[k] = String(v); },
+  };
+}
+const saved = memoryStore();
+ok('a best score can be written and read back', G.writeStoredNumber(saved, 'ns2084best', 7) === true && G.readStoredNumber(saved, 'ns2084best') === 7);
+eq('a missing stored best is zero', G.readStoredNumber(saved, 'ns2084tries'), 0);
+saved.setItem('ns2084best', 'nope');
+eq('a stored best that is not a number is zero', G.readStoredNumber(saved, 'ns2084best'), 0);
+saved.setItem('ns2084best', '-3');
+eq('a negative stored best is zero', G.readStoredNumber(saved, 'ns2084best'), 0);
+eq('null storage reads as zero', G.readStoredNumber(null, 'ns2084best'), 0);
+ok('null storage does not save', G.writeStoredNumber(undefined, 'ns2084best', 4) === false);
+const denied = {
+  getItem() { throw new Error('private mode'); },
+  setItem() { throw new Error('private mode'); },
+};
+eq('reading storage that throws returns zero', G.readStoredNumber(denied, 'ns2084best'), 0);
+ok('writing storage that throws returns false', G.writeStoredNumber(denied, 'ns2084best', 4) === false);
+const after = G.bestScore(G.readStoredNumber(denied, 'ns2084best'), 6);
+eq('a failed read still lets a new score become the best', after, { best: 6, isNew: true });
+ok('that new best is not persisted when storage throws', G.writeStoredNumber(denied, 'ns2084best', after.best) === false);
+
+function pauseCase(extra) {
+  return Object.assign({ webdriver: false, visibility: 'hidden', mode: 'vs', over: false, frozen: false }, extra);
+}
+ok('a hidden human game auto-pauses', G.shouldAutoPause(pauseCase()) === true);
+ok('watch mode does not auto-pause', G.shouldAutoPause(pauseCase({ mode: 'watch' })) === false);
+ok('a headless browser does not auto-pause', G.shouldAutoPause(pauseCase({ webdriver: true })) === false);
+ok('a visible tab does not auto-pause', G.shouldAutoPause(pauseCase({ visibility: 'visible' })) === false);
+ok('a finished game does not auto-pause', G.shouldAutoPause(pauseCase({ over: true })) === false);
+ok('an already paused game is left alone', G.shouldAutoPause(pauseCase({ frozen: true })) === false);
+ok('missing pause options do not auto-pause', G.shouldAutoPause(null) === false);
+
+ok('the page classifies swipes with the tested helper', html.includes('NSGame.classifySwipe'));
+ok('the page queues turns with the tested helper', html.includes('NSGame.queueTurn'));
+ok('the page updates the best score with the tested helper', html.includes('NSGame.bestScore'));
+ok('the page reads saved numbers through the storage guard', html.includes('NSGame.readStoredNumber'));
+ok('the page auto-pauses through the tested helper', html.includes('NSGame.shouldAutoPause'));
+ok('game over can say New best!', html.includes('New best!'));
+ok('the page has a Pause control and a Paused overlay', html.includes('id="pause"') && html.includes('>Paused<'));
+ok('leaving the tab can pause', html.includes('visibilitychange'));
+ok('arrow buttons have accessible names', ['Up', 'Down', 'Left', 'Right'].every((name) => html.includes('aria-label="' + name + '"')));
+ok('a swipe can cancel scrolling', html.includes('passive: false') || html.includes('passive:false'));
+
 console.log(fail ? fail + ' FAILED' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -15,7 +15,7 @@ Every app or game lives in its own folder and is served at `https://m-fin.github
 
 ## Games
 
-- [Neon Snake 2084](https://m-fin.github.io/crave-lab/games/neon-snake/): watch AI snakes compete, or play against the bots in the browser.
+- [Neon Snake 2084](https://m-fin.github.io/crave-lab/games/neon-snake/): watch AI snakes compete, or play against the bots in the browser. Arrow keys or WASD, a swipe on the play area, or the on-screen arrows on a phone. P, Space, or Pause pauses your game. Your best score stays in the browser.
 
 ## Screenshots
 
@@ -42,7 +42,7 @@ node games/neon-snake/test.js
 - `ride-check/test.js` checks offer math ($/mile, $/hour, profit after car costs), the accept/maybe/pass thresholds, and input parsing.
 - `wear-check/test.js` checks outfit advice and the hourly strip from a synthetic Open-Meteo forecast. It does not call the network.
 - `btc-board/test.js` checks the price and sats formatting, the halving countdown, fee and block-height parsing, which price source is used when one fails, and the TV-mode `?tv=1` query. It does not call the network.
-- `games/neon-snake/test.js` checks movement, collisions, food, scoring, game over, and that the bots never reverse or step into a wall or body when a safe move exists.
+- `games/neon-snake/test.js` checks movement, collisions, food, scoring, game over, that the bots never reverse or step into a wall or body when a safe move exists, which way a swipe turns, and how the saved best score updates.
 
 Each file prints `PASS` or `FAIL` per check. The process exits `0` when every check passes and `1` when any fail. The same five commands run in GitHub Actions on pull requests and on pushes to `main`.
 
