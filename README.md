@@ -8,7 +8,7 @@ Every app or game lives in its own folder and is served at `https://m-fin.github
 
 ## Apps
 
-- [Ride Check](https://m-fin.github.io/crave-lab/ride-check/): accept or pass a rideshare offer from its fare, miles, and minutes ($/mile, $/hour, and profit after car costs).
+- [Ride Check](https://m-fin.github.io/crave-lab/ride-check/): accept or pass a rideshare offer from its fare, miles, and minutes. Optional pickup miles and minutes are added to the trip, so $/mile, $/hour, and profit after car costs use the total the driver actually drives.
 - [Wear Check](https://m-fin.github.io/crave-lab/wear-check/): what to wear now and over the next 12 hours, in one sentence, from the Open-Meteo forecast.
 - [BTC Board](https://m-fin.github.io/crave-lab/btc-board/): ad-free Bitcoin board with price, fees, block height, and a halving countdown, including a fullscreen TV mode.
 - [Retrograph](https://m-fin.github.io/crave-lab/calc/): calculator with stat tests, distributions, and graphing. Not affiliated with Texas Instruments.
@@ -39,7 +39,7 @@ node games/neon-snake/test.js
 ```
 
 - `calc/test.js` checks the calculator: stats, the expression parser, and graphing.
-- `ride-check/test.js` checks offer math ($/mile, $/hour, profit after car costs), the accept/maybe/pass thresholds, and input parsing.
+- `ride-check/test.js` checks offer math ($/mile, $/hour, profit after car costs, including optional pickup miles and minutes), the accept/maybe/pass thresholds, and input parsing.
 - `wear-check/test.js` checks outfit advice and the hourly strip from a synthetic Open-Meteo forecast. It does not call the network.
 - `btc-board/test.js` checks the price and sats formatting, the halving countdown, fee and block-height parsing, which price source is used when one fails, and the TV-mode `?tv=1` query. It does not call the network.
 - `games/neon-snake/test.js` checks movement, collisions, food, scoring, game over, that the bots never reverse or step into a wall or body when a safe move exists, which way a swipe turns, and how the saved best score updates.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ride Check: accept or pass?</title>
-<meta name="description" content="Type in a ride offer's fare, miles and minutes and see if it's worth taking after your car costs.">
+<meta name="description" content="Type in a ride offer's fare, miles and minutes, including optional unpaid pickup, and see if it's worth taking after your car costs.">
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -46,7 +46,7 @@ footer a{color:var(--accent)}
 <body>
 <main>
 <h1>Ride Check</h1>
-<p class="sub">Accept or pass? Type in the offer and see what you actually keep.</p>
+<p class="sub">Accept or pass? Optional pickup miles and minutes count toward what you actually drive.</p>
 
 <div class="card">
 <label for="fare">Fare offered ($)</label>
@@ -57,9 +57,11 @@ footer a{color:var(--accent)}
 <div><label for="rmiles">Return mi <small>(opt.)</small></label><input id="rmiles" type="text" inputmode="decimal" placeholder="0"></div>
 </div>
 <div class="g2">
-<div><label for="mins">Total minutes</label><input id="mins" type="text" inputmode="decimal" placeholder="20"></div>
-<div><label for="rating">Rider rating <small>(opt.)</small></label><input id="rating" type="text" inputmode="decimal" placeholder="4.9"></div>
+<div><label for="pmins">Pickup minutes <small>(opt.)</small></label><input id="pmins" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+<div><label for="mins">Trip minutes</label><input id="mins" type="text" inputmode="decimal" placeholder="20" autocomplete="off"></div>
 </div>
+<label for="rating">Rider rating <small>(opt.)</small></label>
+<input id="rating" type="text" inputmode="decimal" placeholder="4.9" autocomplete="off">
 <div class="presets" id="presets"></div>
 </div>
 
@@ -84,7 +86,7 @@ footer a{color:var(--accent)}
 <label for="minRating">Minimum rider rating (blank = ignore)</label>
 <input id="minRating" type="text" inputmode="decimal" value="4.70">
 <p class="note">Below minimum = PASS, between minimum and target = MAYBE, at or above target = ACCEPT. A rider rating under your minimum knocks the verdict down one step. All starting numbers are examples only. Change them to match your car and goals.</p>
-<label>One-tap presets (pickup mi / trip mi / minutes)</label>
+<label>One-tap presets (pickup mi / trip mi / trip min)</label>
 <div id="presetEdit"></div>
 <label class="tog"><input type="checkbox" id="speak"> Speak the verdict out loud (off by default)</label>
 </details>
@@ -121,12 +123,12 @@ $('speak').checked=L('speak',false);
 let presets=L('presets',[{n:'Short',p:1,t:3,m:10},{n:'Medium',p:2,t:8,m:20},{n:'Long',p:3,t:20,m:40}]);
 let hist=L('hist',[]);
 const q=new URLSearchParams(location.search);
-[['fare','fare'],['pm','pmiles'],['tm','tmiles'],['rm','rmiles'],['min','mins'],['r','rating']].forEach(([a,b])=>{if(q.has(a))$(b).value=q.get(a)});
+[['fare','fare'],['pm','pmiles'],['tm','tmiles'],['rm','rmiles'],['pmin','pmins'],['min','mins'],['r','rating']].forEach(([a,b])=>{if(q.has(a))$(b).value=q.get(a)});
 function drawPresets(){
  $('presets').innerHTML='';$('presetEdit').innerHTML='';
  presets.forEach((p,i)=>{
   const b=document.createElement('button');b.innerHTML=`${p.n}<small>${p.p}+${p.t} mi · ${p.m} min</small>`;
-  b.onclick=()=>{$('pmiles').value=p.p;$('tmiles').value=p.t;$('mins').value=p.m;calc();$('fare').focus()};$('presets').appendChild(b);
+  b.onclick=()=>{$('pmiles').value=p.p;$('tmiles').value=p.t;$('pmins').value='';$('mins').value=p.m;calc();$('fare').focus()};$('presets').appendChild(b);
   const r=document.createElement('div');r.className='g3';r.style.marginBottom='6px';
   ['p','t','m'].forEach(k=>{const x=document.createElement('input');x.inputMode='decimal';x.value=p[k];x.setAttribute('aria-label',p.n+' '+k);x.oninput=()=>{presets[i][k]=num(x.value);S('presets',presets);drawPresets2()};r.appendChild(x)});
   $('presetEdit').appendChild(r);
@@ -136,10 +138,10 @@ function drawPresets2(){[...$('presets').children].forEach((b,i)=>{const p=prese
 let cur=null,lastSpoken='',spT;
 function calc(){
  settings.forEach(k=>S(k,$(k).value));
- const r=RideCheck.evaluate({fare:$('fare').value,pmiles:$('pmiles').value,tmiles:$('tmiles').value,rmiles:$('rmiles').value,mins:$('mins').value,rating:$('rating').value,cpm:$('cpm').value,minMile:$('minMile').value,tgtMile:$('tgtMile').value,minHr:$('minHr').value,tgtHr:$('tgtHr').value,minRating:$('minRating').value});
+ const r=RideCheck.evaluate({fare:$('fare').value,pmiles:$('pmiles').value,tmiles:$('tmiles').value,rmiles:$('rmiles').value,pmins:$('pmins').value,mins:$('mins').value,rating:$('rating').value,cpm:$('cpm').value,minMile:$('minMile').value,tgtMile:$('tgtMile').value,minHr:$('minHr').value,tgtHr:$('tgtHr').value,minRating:$('minRating').value});
  const v=$('verdict');v.textContent=r.verdict;v.className=r.className;$('line').textContent=r.line;$('why').textContent=r.why;
  if(!r.ok){cur=null;return;}
- cur={t:Date.now(),fare:r.fare,pm:r.pm,tm:r.tm,rm:r.rm,miles:r.miles,mins:r.mins,rating:r.rating,perMile:r.perMile,netHr:r.netHr,cost:r.cost,v:r.verdict};
+ cur={t:Date.now(),fare:r.fare,pm:r.pm,tm:r.tm,rm:r.rm,pmin:r.pmin,miles:r.miles,mins:r.mins,rating:r.rating,perMile:r.perMile,netHr:r.netHr,cost:r.cost,v:r.verdict};
  if($('speak').checked&&'speechSynthesis' in window){clearTimeout(spT);spT=setTimeout(()=>{if(r.verdict!==lastSpoken){lastSpoken=r.verdict;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(r.verdict.toLowerCase()+', '+money(r.netHr)+' an hour'))}},900)}
 }
 function drawHist(){
@@ -152,7 +154,7 @@ function drawHist(){
 $('save').onclick=()=>{if(!cur)return;hist.unshift(cur);hist=hist.slice(0,50);S('hist',hist);drawHist();$('save').textContent='Saved ✓';setTimeout(()=>$('save').textContent='Save to history',1200)};
 $('clear').onclick=()=>{if(confirm('Clear all saved offers on this device?')){hist=[];S('hist',hist);drawHist()}};
 $('csv').onclick=()=>{
- const rows=[['time','fare','pickup_mi','trip_mi','return_mi','total_mi','minutes','rider_rating','per_mile','profit_per_hr','car_cost','verdict']].concat(hist.map(h=>[new Date(h.t).toISOString(),h.fare,h.pm,h.tm,h.rm||0,h.miles,h.mins,h.rating??'',h.perMile.toFixed(2),h.netHr.toFixed(2),h.cost.toFixed(2),h.v]));
+ const rows=[['time','fare','pickup_mi','trip_mi','return_mi','total_mi','minutes','pickup_min','rider_rating','per_mile','profit_per_hr','car_cost','verdict']].concat(hist.map(h=>[new Date(h.t).toISOString(),h.fare,h.pm,h.tm,h.rm||0,h.miles,h.mins,h.pmin||0,h.rating??'',h.perMile.toFixed(2),h.netHr.toFixed(2),h.cost.toFixed(2),h.v]));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='ride-check-history.csv';a.click();
 };
 $('speak').onchange=()=>{S('speak',$('speak').checked);lastSpoken=''};

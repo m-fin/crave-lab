@@ -37,7 +37,7 @@ eq('11 miles total', r.miles, 11);
 near('gross $/mi', r.perMile, 14.5 / 11);
 near('profit $/hr', r.netHr, (14.5 - 11 * 0.3) / 22 * 60);
 eq('MAYBE line', r.line, '$1.32/mi · $39.55/hr gross · $30.55/hr profit after $3.30 car cost');
-eq('MAYBE why', r.why, '$/mi between minimum and target · profit/hr at or above target');
+eq('MAYBE why', r.why, '$/mi between minimum and target · profit/hr at or above target · 11 mi total (2 pickup + 9 trip), 22 min total (22 trip)');
 ok('no return clause when return is blank', r.why.indexOf('return') < 0);
 
 r = ride({ fare: '15', tmiles: '10', mins: '24' });
@@ -94,7 +94,10 @@ r = ride({ fare: '20', pmiles: '1', tmiles: '8', rmiles: '2', mins: '30' });
 eq('return miles count toward the total', r.miles, 11);
 eq('return trip is ACCEPT', r.verdict, 'ACCEPT');
 eq('return line', r.line, '$1.82/mi · $40/hr gross · $33.40/hr profit after $3.30 car cost');
-ok('why names the return', r.why.indexOf('includes 2 mi return') >= 0);
+ok('why names the return', r.why.indexOf('2 return') >= 0);
+r = ride({ fare: '20', tmiles: '8', rmiles: '2', mins: '30' });
+ok('return without pickup still uses the short return note', r.why.indexOf('includes 2 mi return') >= 0);
+ok('return without pickup does not mention pickup', r.why.indexOf('pickup') < 0);
 
 r = ride({ fare: '$15', tmiles: '10', mins: '24' });
 eq('dollar sign and digits still rate', r.verdict, 'ACCEPT');
@@ -133,7 +136,9 @@ ok('overflow has no Infinity or NaN', !/Infinity|NaN/.test(JSON.stringify(r)) &&
  { fare: '10', tmiles: '-4', mins: '20' },
  { fare: '10', tmiles: '5', rmiles: '-1', mins: '20' },
  { fare: '10', tmiles: '5', mins: '-20' },
- { fare: ' -0.50 ', tmiles: '5', mins: '20' }
+ { fare: ' -0.50 ', tmiles: '5', mins: '20' },
+ { fare: '10', tmiles: '5', mins: '20', pmins: '-5' },
+ { fare: '10', tmiles: '5', mins: '20', pmins: ' -1.5 ' }
 ].forEach(over => {
   const x = ride(over);
   eq('negative rejected ' + JSON.stringify(over), x.verdict, '-');
@@ -177,9 +182,49 @@ eq('blank minimum rating ignores the rider rating', r.verdict, 'ACCEPT');
 r = ride({ fare: '15', tmiles: '10', mins: '24', rating: '1', minRating: 'nope' });
 eq('non-numeric minimum rating is ignored', r.verdict, 'ACCEPT');
 
+const bare = ride({ fare: '15', tmiles: '10', mins: '24' });
+const emptyPickup = ride({ fare: '15', tmiles: '10', mins: '24', pmiles: '', pmins: '' });
+eq('empty pickup matches a ride with those fields omitted', JSON.stringify(emptyPickup), JSON.stringify(bare));
+const blankPickup = ride({ fare: '15', tmiles: '10', mins: '24', pmiles: '   ', pmins: '   ' });
+eq('blank pickup matches a ride with those fields omitted', JSON.stringify(blankPickup), JSON.stringify(bare));
+eq('zero pickup minutes do not change the verdict', ride({ fare: '15', tmiles: '10', mins: '24', pmins: '0' }).verdict, 'ACCEPT');
+eq('zero pickup minutes keep the trip minutes', ride({ fare: '15', tmiles: '10', mins: '24', pmins: '0' }).mins, 24);
+
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmiles: '2', pmins: '6' });
+ok('pickup miles and minutes lower $/mile', r.perMile < bare.perMile);
+ok('pickup miles and minutes lower gross $/hour', r.perHr < bare.perHr);
+ok('pickup miles and minutes lower profit $/hour', r.netHr < bare.netHr);
+eq('pickup totals 12 mi and 30 min', r.miles + ' mi ' + r.mins + ' min', '12 mi 30 min');
+eq('pickup drops ACCEPT to MAYBE', r.verdict, 'MAYBE');
+eq('pickup why shows the driven totals', r.why, '$/mi between minimum and target · profit/hr between minimum and target · 12 mi total (2 pickup + 10 trip), 30 min total (6 pickup + 24 trip)');
+
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmins: '6' });
+eq('pickup minutes alone keep $/mile', r.perMile, bare.perMile);
+ok('pickup minutes alone lower gross $/hour', r.perHr < bare.perHr);
+eq('six pickup minutes make 30 minutes driven', r.mins, 30);
+eq('pickup minutes cross the profit target into MAYBE', r.verdict, 'MAYBE');
+near('profit $/hr after six pickup minutes', r.netHr, 12 / 30 * 60);
+
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmins: '20' });
+eq('enough pickup minutes cross into PASS', r.verdict, 'PASS');
+ok('profit $/hr is under the $20 minimum', r.netHr < 20);
+
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmins: 'abc' });
+eq('non-numeric pickup minutes are ignored', r.verdict, 'ACCEPT');
+eq('non-numeric pickup minutes add nothing', r.mins, 24);
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmins: '1,5' });
+eq('pickup minutes use the same decimal parsing', r.mins, 25.5);
+r = ride({ fare: '15', tmiles: '10', mins: '24', pmiles: 'nope' });
+eq('non-numeric pickup miles are ignored', r.verdict, 'ACCEPT');
+eq('non-numeric pickup miles add nothing', r.miles, 10);
+
+const page = fs.readFileSync(__dirname + '/index.html', 'utf8');
+ok('pickup minutes input is labeled', page.indexOf('for="pmins"') >= 0 && page.indexOf('>Pickup minutes') >= 0);
+ok('page passes pickup minutes into the math', page.indexOf('pmins:') >= 0);
+
 const sw = fs.readFileSync(__dirname + '/sw.js', 'utf8');
 ok('service worker caches logic.js', sw.indexOf('./logic.js') >= 0);
-ok('service worker cache version bumped', sw.indexOf('ride-check-v4') >= 0);
+ok('service worker cache version bumped', sw.indexOf('ride-check-v5') >= 0);
 
 console.log(fail ? fail + ' FAILED' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
