@@ -9,7 +9,7 @@ Every app or game lives in its own folder and is served at `https://m-fin.github
 ## Apps
 
 - [Ride Check](https://m-fin.github.io/crave-lab/ride-check/): accept or pass a rideshare offer from its fare, miles, and minutes. Optional pickup miles and minutes are added to the trip, so $/mile, $/hour, and profit after car costs use the total the driver actually drives.
-- [Wear Check](https://m-fin.github.io/crave-lab/wear-check/): what to wear now and over the next 12 hours, in one sentence, from the Open-Meteo forecast.
+- [Wear Check](https://m-fin.github.io/crave-lab/wear-check/): what to wear now and over a 3, 6, or 12 hour trip window, in one sentence, from the Open-Meteo forecast.
 - [BTC Board](https://m-fin.github.io/crave-lab/btc-board/): ad-free Bitcoin board with price, fees, block height, and a halving countdown, including a fullscreen TV mode.
 - [Retrograph](https://m-fin.github.io/crave-lab/calc/): calculator with stat tests, distributions, and graphing. Not affiliated with Texas Instruments.
 

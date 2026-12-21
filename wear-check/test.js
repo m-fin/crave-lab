@@ -106,6 +106,66 @@ slots = same(20, { temp: 20, feels: 20 });
 slots[13] = slot(13, { pp: 90 });
 eq('rain past the 12-hour window is ignored', advise(slots).advice, 'Light long sleeve now.');
 
+r = advise(same(20, { temp: 20, feels: 20 }), { hours: 3 });
+eq('3-hour strip is this hour plus the next 3', r.hours.length, 4);
+eq('3-hour strip last slot is 3 hours out', r.hours[3].t, NOW + 3 * 3600e3);
+r = advise(same(20, { temp: 20, feels: 20 }), { hours: 6 });
+eq('6-hour strip is this hour plus the next 6', r.hours.length, 7);
+eq('6-hour strip last slot is 6 hours out', r.hours[6].t, NOW + 6 * 3600e3);
+r = advise(same(20, { temp: 20, feels: 20 }), { hours: 12 });
+eq('12-hour strip is this hour plus the next 12', r.hours.length, 13);
+eq('omitted hours keeps the 12-hour strip', advise(same(20, { temp: 20, feels: 20 })).hours.length, 13);
+eq('invalid hours fall back to 12', advise(same(20, { temp: 20, feels: 20 }), { hours: NaN }).hours.length, 13);
+eq('string hours fall back to 12', advise(same(20, { temp: 20, feels: 20 }), { hours: '3' }).hours.length, 13);
+eq('null hours fall back to 12', advise(same(20, { temp: 20, feels: 20 }), { hours: null }).hours.length, 13);
+eq('hours 0 clamps to 1', advise(same(20, { temp: 20, feels: 20 }), { hours: 0 }).hours.length, 2);
+eq('hours 100 clamps to 24', advise(same(30, { temp: 20, feels: 20 }), { hours: 100 }).hours.length, 25);
+eq('hours 3.2 rounds to 3', advise(same(20, { temp: 20, feels: 20 }), { hours: 3.2 }).hours.length, 4);
+eq('short forecast bounds a 6-hour strip', advise(same(4, { temp: 20, feels: 20 }), { hours: 6 }).hours.length, 4);
+
+slots = same(20, { temp: 20, feels: 20 });
+slots[3] = slot(3, { pp: 80 });
+ok('rain 3 hours out is in the 3-hour window', advise(slots, { hours: 3 }).advice.indexOf('rain jacket by ' + hourLabel(slots[3].t)) >= 0);
+slots = same(20, { temp: 20, feels: 20 });
+slots[4] = slot(4, { pp: 80 });
+slots[5] = slot(5, { pp: 90 });
+eq('rain after a 3-hour window is ignored', advise(slots, { hours: 3 }).advice, 'Light long sleeve now.');
+ok('the same rain is mentioned on a 6-hour trip', advise(slots, { hours: 6 }).advice.indexOf('rain jacket by ' + hourLabel(slots[4].t)) >= 0);
+slots = same(20, { temp: 20, feels: 20 });
+slots[7] = slot(7, { pp: 80 });
+eq('rain after a 6-hour window is ignored', advise(slots, { hours: 6 }).advice, 'Light long sleeve now.');
+ok('the same rain is mentioned on a 12-hour trip', advise(slots, { hours: 12 }).advice.indexOf('rain jacket by ' + hourLabel(slots[7].t)) >= 0);
+
+slots = same(20, { temp: 26, feels: 26 });
+slots[4] = slot(4, { temp: 5, feels: 5 });
+slots[5] = slot(5, { temp: 5, feels: 5 });
+eq('colder hours after a 3-hour window do not change the outfit', advise(slots, { hours: 3 }).advice, 'T-shirt now.');
+eq('those colder hours count on a 6-hour trip', advise(slots, { hours: 6 }).advice, 'T-shirt now, jacket by ' + hourLabel(slots[4].t) + '.');
+slots = same(20, { temp: 5, feels: 5 });
+slots[4] = slot(4, { temp: 26, feels: 26 });
+slots[5] = slot(5, { temp: 26, feels: 26 });
+eq('warmer hours after a 3-hour window do not change the outfit', advise(slots, { hours: 3 }).advice, 'Jacket now.');
+eq('those warmer hours count on a 6-hour trip', advise(slots, { hours: 6 }).advice, 'Jacket now, t-shirt by ' + hourLabel(slots[4].t) + '.');
+
+slots = same(20, { temp: 20, feels: 20, wind: 5, uv: 1, rh: 40 });
+slots[4] = slot(4, { temp: 20, feels: 20, wind: 35, uv: 1, rh: 40 });
+ok('wind after a 3-hour window is not mentioned', advise(slots, { hours: 3 }).detail.indexOf('windy') < 0);
+ok('that wind is mentioned on a 6-hour trip', advise(slots, { hours: 6 }).detail.indexOf('It gets windy, so pick something windproof.') >= 0);
+slots = same(20, { temp: 20, feels: 20, wind: 5, uv: 1, rh: 40 });
+slots[4] = slot(4, { temp: 20, feels: 20, wind: 5, uv: 8, rh: 40 });
+ok('UV after a 3-hour window is not mentioned', advise(slots, { hours: 3 }).detail.indexOf('UV hits') < 0);
+ok('that UV is mentioned on a 6-hour trip', advise(slots, { hours: 6 }).detail.indexOf('UV hits 8 around ' + hourLabel(slots[4].t)) >= 0);
+slots = same(20, { temp: 20, feels: 20, wind: 5, uv: 1, rh: 40 });
+slots[4] = slot(4, { temp: 26, feels: 26, wind: 5, uv: 1, rh: 75 });
+ok('humidity after a 3-hour window is not mentioned', advise(slots, { hours: 3 }).detail.indexOf('Humid and sticky') < 0);
+ok('that humidity is mentioned on a 6-hour trip', advise(slots, { hours: 6 }).detail.indexOf('Humid and sticky: go breathable, light colors.') >= 0);
+slots = same(20, { temp: 20, feels: 20, wind: 5, uv: 1, rh: 40 });
+slots[8] = slot(8, { temp: 20, feels: 20, wind: 35, uv: 8, rh: 40 });
+ok('wind after a 6-hour window is not mentioned', advise(slots, { hours: 6 }).detail.indexOf('windy') < 0);
+ok('UV after a 6-hour window is not mentioned', advise(slots, { hours: 6 }).detail.indexOf('UV hits') < 0);
+ok('that later wind is mentioned on a 12-hour trip', advise(slots, { hours: 12 }).detail.indexOf('It gets windy, so pick something windproof.') >= 0);
+ok('that later UV is mentioned on a 12-hour trip', advise(slots, { hours: 12 }).detail.indexOf('UV hits 8 around ' + hourLabel(slots[8].t)) >= 0);
+
 r = advise(same(3, { temp: 0, feels: 0, rh: 0, wind: 0, pp: 0, precip: 0, uv: 0 }));
 eq('real zero is freezing, not missing data', r.advice, 'Warm coat now.');
 eq('zero detail', r.detail, 'Now 0°C, feels like 0°C, humidity 0%, wind 0 km/h, 0% rain chance. ');
@@ -231,7 +291,7 @@ ok('missing copy has no NaN', !/NaN|null|undefined/.test(W.advise({ hourly: null
 
 const sw = fs.readFileSync(__dirname + '/sw.js', 'utf8');
 ok('service worker caches logic.js', sw.indexOf('./logic.js') >= 0);
-ok('service worker cache version bumped', sw.indexOf('wear-check-v3') >= 0);
+ok('service worker cache version bumped', sw.indexOf('wear-check-v4') >= 0);
 
 console.log(fail ? fail + ' FAILED' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
