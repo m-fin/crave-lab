@@ -56,11 +56,18 @@
   function humidityPhrase(h) {
     return h.rh == null ? 'humidity unknown' : 'humidity ' + h.rh + '%';
   }
+  // Hours ahead to plan for. Omitted or invalid values keep the original 12-hour window.
+  function planHours(v) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return 12;
+    const n = Math.round(v);
+    return n < 1 ? 1 : n > 24 ? 24 : n;
+  }
   function advise(data, opts) {
     opts = opts || {};
     const body = opts.body === 'warm' || opts.body === 'cold' ? opts.body : 'normal';
     const units = opts.units === 'C' ? 'C' : 'F';
     const now = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+    const windowHours = planHours(opts.hours);
     const H = data && data.hourly;
     if (!H || !Array.isArray(H.time) || !H.time.length) return missing();
     const times = H.time.map(timeMs);
@@ -70,9 +77,9 @@
     if (last < now - 3600e3) return staleResult();
     let i0 = times.findIndex(t => t > now - 3600e3);
     if (i0 < 0) i0 = 0;
-    // This hour plus the next 12 (13 slots), matching "now and over the next 12 hours".
+    // This hour plus the next windowHours (windowHours + 1 slots), bounded by the forecast.
     const hrs = [];
-    for (let i = i0; i < i0 + 13 && i < times.length; i++) {
+    for (let i = i0; i < i0 + windowHours + 1 && i < times.length; i++) {
       const h = readHour(times[i], at(H.temperature_2m, i), at(H.apparent_temperature, i), at(H.precipitation_probability, i), at(H.precipitation, i), at(H.wind_speed_10m, i), at(H.relative_humidity_2m, i), at(H.uv_index, i));
       if (h) hrs.push(h);
     }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wear Check: what should I wear?</title>
-<meta name="description" content="Plain-words advice on what to wear now and over the next 12 hours, from a free forecast.">
+<meta name="description" content="Plain-words advice on what to wear now and over a 3, 6, or 12 hour trip, from a free forecast.">
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,11 +17,15 @@ main{max-width:480px;margin:0 auto;padding:14px 14px 40px}
 h1{font-size:1.5rem;margin:2px 0}.sub{color:var(--mute);margin:0 0 12px;font-size:.9rem}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
 #advice{font-size:1.6rem;font-weight:700;line-height:1.3}
-#place{color:var(--mute);font-size:.85rem;margin-bottom:6px}
+.placebar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px}
+#place{color:var(--mute);font-size:.85rem}
+#updated{color:var(--mute);font-size:.8rem;margin-top:2px}
+#refresh{flex:none;padding:6px 10px;font-size:.85rem}
 #detail{color:var(--mute);font-size:.9rem;margin-top:8px}
 .seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1}
 button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px;background:#252a35;color:var(--fg);cursor:pointer}
 button.on{background:var(--accent);color:#06121d}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input{width:100%;font-size:1.1rem;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .row{display:flex;gap:8px}.row input{flex:1}
 #results button{display:block;width:100%;text-align:left;margin-top:6px;font-weight:400}
@@ -35,17 +39,25 @@ footer{color:var(--mute);font-size:.8rem;text-align:center;margin-top:16px}foote
 <body>
 <main>
 <h1>Wear Check</h1>
-<p class="sub">What to wear now and for the rest of your day, in plain words.</p>
-<div class="card"><div id="place">Finding your location…</div><div id="advice">Loading forecast…</div><div id="detail"></div></div>
-<div class="card"><label>Next 12 hours</label><div class="hours" id="hours"></div></div>
+<p class="sub">What to wear now and for the rest of your outing, in plain words.</p>
 <div class="card">
-<label>I usually…</label>
-<div class="seg" id="body"><button data-v="warm">Run hot</button><button data-v="normal">Normal</button><button data-v="cold">Run cold</button></div>
-<label style="display:block;margin-top:10px">Units</label>
-<div class="seg" id="units"><button data-v="F">°F</button><button data-v="C">°C</button></div>
-<label style="display:block;margin-top:10px">Location</label>
-<div class="row" style="margin-top:6px"><input id="city" placeholder="Search a city, e.g. Cary"><button id="go">Search</button></div>
-<button id="here" style="width:100%;margin-top:6px">Use my location</button>
+<div class="placebar"><div><div id="place">Finding your location…</div><div id="updated"></div></div><button type="button" id="refresh">Refresh</button></div>
+<div id="advice">Loading forecast…</div><div id="detail"></div>
+</div>
+<div class="card">
+<label id="winLabel">How long are you out?</label>
+<div class="seg" id="window" role="group" aria-labelledby="winLabel"><button type="button" data-v="3" aria-pressed="false">3 hr</button><button type="button" data-v="6" aria-pressed="false">6 hr</button><button type="button" data-v="12" aria-pressed="true">12 hr</button></div>
+<label id="hoursHead" style="display:block;margin-top:10px">Next 12 hours</label>
+<div class="hours" id="hours"></div>
+</div>
+<div class="card">
+<label id="bodyLabel">I usually…</label>
+<div class="seg" id="body" role="group" aria-labelledby="bodyLabel"><button type="button" data-v="warm" aria-pressed="false">Run hot</button><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="cold" aria-pressed="false">Run cold</button></div>
+<label id="unitsLabel" style="display:block;margin-top:10px">Units</label>
+<div class="seg" id="units" role="group" aria-labelledby="unitsLabel"><button type="button" data-v="F" aria-pressed="true">°F</button><button type="button" data-v="C" aria-pressed="false">°C</button></div>
+<label for="city" style="display:block;margin-top:10px">Location</label>
+<div class="row" style="margin-top:6px"><input id="city" placeholder="Search a city, e.g. Cary"><button type="button" id="go">Search</button></div>
+<button type="button" id="here" style="width:100%;margin-top:6px">Use my location</button>
 <div id="results"></div>
 </div>
 <footer>Free, no account. Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>. Your settings stay on this device.<br>A <a href="../">Crave Lab</a> app by <a href="https://github.com/m-fin">Matthew "Frog" Finley</a>.</footer>
@@ -53,13 +65,23 @@ footer{color:var(--mute);font-size:.8rem;text-align:center;margin-top:16px}foote
 <script src="logic.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const L=(k,d)=>{const v=localStorage.getItem('wc_'+k);return v===null?d:JSON.parse(v)},S=(k,v)=>localStorage.setItem('wc_'+k,JSON.stringify(v));
-let body=L('body','normal'),units=L('units','F'),loc=L('loc',null),data=null;
-function seg(id,val,cb){[...$(id).children].forEach(b=>{b.classList.toggle('on',b.dataset.v===val);b.onclick=()=>cb(b.dataset.v)})}
-function drawSeg(){seg('body',body,v=>{body=v;S('body',v);drawSeg();render()});seg('units',units,v=>{units=v;S('units',v);drawSeg();render()})}
+const L=(k,d)=>{try{const v=localStorage.getItem('wc_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},S=(k,v)=>localStorage.setItem('wc_'+k,JSON.stringify(v));
+function pickWindow(v){const n=Number(v);return n===3||n===6||n===12?n:12}
+const q=new URLSearchParams(location.search);
+let body=L('body','normal'),units=L('units','F'),loc=L('loc',null),data=null,hoursWin=pickWindow(L('window',12));
+if(q.get('hours')==='3'||q.get('hours')==='6'||q.get('hours')==='12'){hoursWin=Number(q.get('hours'));S('window',hoursWin)}
+function stamp(ms){return 'Updated '+new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function showUpdated(ms){if(typeof ms==='number'&&Number.isFinite(ms))$('updated').textContent=stamp(ms)}
+function seg(id,val,cb){[...$(id).children].forEach(b=>{const on=b.dataset.v===String(val);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.onclick=()=>cb(b.dataset.v)})}
+function drawSeg(){
+ seg('body',body,v=>{body=v;S('body',v);drawSeg();render()});
+ seg('units',units,v=>{units=v;S('units',v);drawSeg();render()});
+ seg('window',hoursWin,v=>{hoursWin=pickWindow(v);S('window',hoursWin);drawSeg();render()});
+}
 function render(){
+ $('hoursHead').textContent='Next '+hoursWin+' hours';
  if(!data)return;
- const r=WearCheck.advise(data,{body,units});
+ const r=WearCheck.advise(data,{body,units,hours:hoursWin});
  $('advice').textContent=r.advice;$('detail').textContent=r.detail;
  $('hours').innerHTML=r.hours.map(h=>`<div class="h">${h.label}<b>${h.feelsText}</b><i>${h.pp}% 💧</i><i>${h.topWord}${h.wet?' ☔':''}</i></div>`).join('');
 }
@@ -67,8 +89,8 @@ async function load(){
  if(!loc)return;$('place').textContent=loc.name;
  const u=`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,uv_index&forecast_hours=24&timezone=auto&timeformat=unixtime`;
  try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const j=await r.json();
-  j.hourly.time=j.hourly.time.map(t=>t*1000);if(j.current)j.current.time*=1000;data=j;S('last',j);render();}
- catch(e){const c=L('last',null);if(c){data=c;render();$('place').textContent=loc.name+' (offline, last saved forecast)'}else $('advice').textContent='Could not load the forecast. Check your connection.'}
+  j.hourly.time=j.hourly.time.map(t=>t*1000);if(j.current)j.current.time*=1000;data=j;S('last',j);const t=Date.now();S('updated',t);showUpdated(t);render();}
+ catch(e){const c=L('last',null);if(c){data=c;render();$('place').textContent=loc.name+' (offline, last saved forecast)';showUpdated(L('updated',null))}else{$('advice').textContent='Could not load the forecast. Check your connection.';$('updated').textContent=''}}
 }
 function setLoc(l){loc=l;S('loc',l);$('results').innerHTML='';load()}
 function geo(){
@@ -77,14 +99,14 @@ function geo(){
   ()=>{$('place').textContent='Location blocked. Search a city below.';if(!loc)$('advice').textContent='Search a city below to start.'},{timeout:8000});
 }
 async function search(){
- const q=$('city').value.trim();if(!q)return;
- try{const j=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name='+encodeURIComponent(q))).json();
- $('results').innerHTML='';(j.results||[]).forEach(r=>{const b=document.createElement('button');const n=[r.name,r.admin1,r.country_code].filter(Boolean).join(', ');b.textContent=n;b.onclick=()=>setLoc({lat:r.latitude,lon:r.longitude,name:n});$('results').appendChild(b)});
+ const qv=$('city').value.trim();if(!qv)return;
+ try{const j=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name='+encodeURIComponent(qv))).json();
+ $('results').innerHTML='';(j.results||[]).forEach(r=>{const b=document.createElement('button');b.type='button';const n=[r.name,r.admin1,r.country_code].filter(Boolean).join(', ');b.textContent=n;b.onclick=()=>setLoc({lat:r.latitude,lon:r.longitude,name:n});$('results').appendChild(b)});
  if(!j.results)$('results').textContent='No matches.';}catch(e){$('results').textContent='Search failed. Check your connection.'}
 }
 $('go').onclick=search;$('city').onkeydown=e=>{if(e.key==='Enter')search()};$('here').onclick=geo;
+$('refresh').onclick=()=>{if(loc)load();else geo()};
 drawSeg();
-const q=new URLSearchParams(location.search);
 if(q.has('lat')&&q.has('lon'))setLoc({lat:q.get('lat'),lon:q.get('lon'),name:q.get('name')||'Chosen location'});
 else if(loc)load();else geo();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'});
