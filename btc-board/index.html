@@ -87,7 +87,7 @@ let fsTV=false;document.addEventListener('fullscreenchange',()=>{if(document.ful
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
 if(BtcBoard.tvOn(location.search))setTV(true);
 refresh();setInterval(refresh,60000);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 </script>
 </body>
 </html>

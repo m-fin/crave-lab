@@ -109,7 +109,7 @@ $('refresh').onclick=()=>{if(loc)load();else geo()};
 drawSeg();
 if(q.has('lat')&&q.has('lon'))setLoc({lat:q.get('lat'),lon:q.get('lon'),name:q.get('name')||'Chosen location'});
 else if(loc)load();else geo();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 </script>
 </body>
 </html>

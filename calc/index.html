@@ -135,7 +135,7 @@ function form([num,label,fn,fields,altKind]){const saved=JSON.parse(localStorage
 function distrMenu(){const D=[['2','normalcdf(','normalcdf(lower,upper[,μ,σ])'],['3','invNorm(','invNorm(area[,μ,σ])'],['6','tcdf(','tcdf(lower,upper,df)']];
  showMenu('<div class="kh">2ND VARS: DISTR</div>'+D.map((d,i)=>`<button class="mi" data-i="${i}">${d[0]}:${d[2]}</button>`).join(''));
  menu.querySelectorAll('.mi').forEach(b=>b.onclick=()=>{closeMenu();buf+=D[b.dataset.i][1];draw()})}
-draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

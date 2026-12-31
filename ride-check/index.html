@@ -160,7 +160,7 @@ $('csv').onclick=()=>{
 $('speak').onchange=()=>{S('speak',$('speak').checked);lastSpoken=''};
 document.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{calc();if(i.id==='irs')drawHist()}));
 drawPresets();calc();drawHist();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 </script>
 </body>
 </html>

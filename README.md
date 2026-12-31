@@ -17,6 +17,10 @@ Every app or game lives in its own folder and is served at `https://m-fin.github
 
 - [Neon Snake 2084](https://m-fin.github.io/crave-lab/games/neon-snake/): watch AI snakes compete, or play against the bots in the browser. Arrow keys or WASD, a swipe on the play area, or the on-screen arrows on a phone. P, Space, or Pause pauses your game. Your best score stays in the browser.
 
+## Install on your phone or computer
+
+Open [Crave Lab](https://m-fin.github.io/crave-lab/). In Chrome or Edge, choose Install in the address bar or browser menu. On iPhone or iPad, open the page in Safari, tap Share, then tap Add to Home Screen. After the first visit, the home page, apps, and game open offline. Fresh weather and Bitcoin data still need an internet connection.
+
 ## Screenshots
 
 <p>
